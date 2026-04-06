@@ -1,0 +1,66 @@
+MarketPulse Frontend ↔ Backend API Contracts (draft)
+
+아래 JSON은 “KIS(한국투자증권) Open API”를 직접 노출하지 않고,
+백엔드(또는 서버리스)가 프론트에 제공하는 “프론트 전용 응답 형태” 예시입니다.
+
+------------------------------------------------------------
+GET /api/quotes?codes=005930,000660,035420
+------------------------------------------------------------
+{
+  "asOf": "2026-04-06T09:12:00+09:00",
+  "market": "KR",
+  "items": [
+    {
+      "code": "005930",
+      "name": "삼성전자",
+      "price": 74200,
+      "change": 900,
+      "changePct": 1.23,
+      "volume": 29200000,
+      "cap": "443.5조",
+      "high52": 88800,
+      "spark": [12, 18, 10, 22, 16, 20, 14]
+    }
+  ]
+}
+
+------------------------------------------------------------
+GET /api/market-snapshot
+------------------------------------------------------------
+{
+  "asOf": "2026-04-06T09:12:00+09:00",
+  "indices": [
+    { "symbol": "KOSPI", "value": 2548.32, "change": 16.42, "changePct": 0.65, "dir": "up" },
+    { "symbol": "KOSDAQ", "value": 715.48, "change": -1.72, "changePct": -0.24, "dir": "down" }
+  ],
+  "globals": [
+    { "symbol": "S&P500", "value": 5204.34, "changePct": 0.43, "dir": "up" },
+    { "symbol": "NASDAQ", "value": 16248.52, "changePct": 0.61, "dir": "up" },
+    { "symbol": "NIKKEI", "value": 39712.0, "changePct": -0.21, "dir": "down" }
+  ],
+  "fx": [
+    { "symbol": "USD/KRW", "value": 1342.5, "dir": "down" }
+  ],
+  "commodities": [
+    { "symbol": "WTI", "value": 78.24, "changePct": 0.31, "dir": "up" },
+    { "symbol": "GOLD", "value": 2389.0, "changePct": 0.55, "dir": "up" }
+  ]
+}
+
+------------------------------------------------------------
+GET /api/sectors
+------------------------------------------------------------
+{
+  "asOf": "2026-04-06T09:12:00+09:00",
+  "items": [
+    { "sector": "반도체", "changePct": 2.14, "tier": "up-strong" },
+    { "sector": "IT서비스", "changePct": 0.87, "tier": "up-mid" },
+    { "sector": "금융", "changePct": 0.62, "tier": "up-mid" },
+    { "sector": "에너지", "changePct": 0.04, "tier": "flat" },
+    { "sector": "이차전지", "changePct": -1.23, "tier": "down-mid" },
+    { "sector": "바이오", "changePct": 0.91, "tier": "up-mid" },
+    { "sector": "자동차", "changePct": -0.45, "tier": "down-mid" },
+    { "sector": "화학", "changePct": -1.87, "tier": "down-strong" }
+  ]
+}
+
