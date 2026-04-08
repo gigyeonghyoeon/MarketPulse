@@ -1,0 +1,428 @@
+openapi: 3.0.3
+info:
+  title: MarketPulse API
+  version: 0.1.0
+  description: |
+    MarketPulse serverless API (API Gateway + Lambda + DynamoDB + SQS + Bedrock).
+    Auth: Amazon Cognito (JWT) via API Gateway authorizer.
+servers:
+  - url: https://{apiId}.execute-api.{region}.amazonaws.com
+    variables:
+      apiId:
+        default: example
+      region:
+        default: ap-northeast-2
+tags:
+  - name: Me
+  - name: Watchlist
+  - name: News
+  - name: Stocks
+components:
+  securitySchemes:
+    cognito_jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              example: UNAUTHORIZED
+            message:
+              type: string
+              example: Missing or invalid token.
+            requestId:
+              type: string
+              example: req_123
+    MeResponse:
+      type: object
+      required: [userId, email, name, joinedAt, plan]
+      properties:
+        userId: { type: string, example: "user_123" }
+        email: { type: string, format: email, example: "minjun.kim@example.com" }
+        name: { type: string, example: "김민준" }
+        joinedAt: { type: string, format: date, example: "2026-04-06" }
+        plan: { type: string, example: "pro" }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+    WatchlistItem:
+      type: object
+      required: [symbol, name]
+      properties:
+        symbol: { type: string, example: "005930" }
+        name: { type: string, example: "삼성전자" }
+        memo: { type: string, nullable: true, example: "장기" }
+        tags:
+          type: array
+          items: { type: string }
+          example: ["반도체"]
+    WatchlistResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WatchlistItem"
+    WatchlistPutRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WatchlistItem"
+    WatchlistPatchRequest:
+      type: object
+      properties:
+        memo: { type: string, nullable: true }
+        tags:
+          type: array
+          items: { type: string }
+    NewsArticle:
+      type: object
+      required: [articleId, url, sourceLabel, publishedAt, title, summary, aiStatus]
+      properties:
+        articleId: { type: string, example: "a_abc123" }
+        url: { type: string, format: uri }
+        sourceLabel: { type: string, example: "연합뉴스" }
+        publishedAt: { type: integer, format: int64, description: "epoch ms" }
+        title: { type: string }
+        summary: { type: string }
+        imageUrl: { type: string, format: uri, nullable: true }
+        aiStatus:
+          type: string
+          enum: [pending, ready, failed]
+        aiSummary: { type: string, nullable: true }
+        sentiment:
+          type: string
+          enum: [positive, neutral, negative]
+          nullable: true
+        sentimentPct: { type: integer, minimum: 0, maximum: 100, nullable: true }
+        keywords:
+          type: array
+          items: { type: string }
+        relatedStocks:
+          type: array
+          items: { type: string }
+    NewsSearchResponse:
+      type: object
+      required: [requestId, totalResults, articles]
+      properties:
+        requestId: { type: string }
+        totalResults: { type: integer }
+        articles:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewsArticle"
+    NewsEnrichRequest:
+      type: object
+      required: [articleIds]
+      properties:
+        articleIds:
+          type: array
+          items: { type: string }
+          minItems: 1
+    NewsEnrichAccepted:
+      type: object
+      required: [jobId, accepted]
+      properties:
+        jobId: { type: string }
+        accepted: { type: integer }
+    SummaryUrlResponse:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        expiresAt: { type: integer, format: int64, description: "epoch ms" }
+    StocksDashboardResponse:
+      type: object
+      required: [meta, watchlist, quotesBySymbol, usdKrw, tickers, indexStrip, sectorCells, sectorHeatmapCount, aiRecs]
+      properties:
+        meta:
+          type: object
+          required: [mode]
+          properties:
+            mode: { type: string, example: "mock" }
+        watchlist:
+          type: array
+          items:
+            type: object
+            properties:
+              symbol: { type: string }
+              name: { type: string }
+        quotesBySymbol:
+          type: object
+          additionalProperties: true
+        usdKrw: { type: number, nullable: true }
+        tickers:
+          type: array
+          items:
+            type: array
+            items: {}
+        indexStrip:
+          type: array
+          items:
+            type: array
+            items: {}
+        sectorCells:
+          type: array
+          items:
+            type: array
+            items: {}
+        sectorHeatmapCount: { type: integer }
+        aiRecs:
+          type: array
+          items: {}
+paths:
+  /me:
+    get:
+      tags: [Me]
+      summary: Get my profile
+      security:
+        - cognito_jwt: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/watchlist:
+    get:
+      tags: [Watchlist]
+      summary: Get my watchlist
+      security:
+        - cognito_jwt: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      tags: [Watchlist]
+      summary: Replace my watchlist
+      security:
+        - cognito_jwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WatchlistPutRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/watchlist/{symbol}:
+    patch:
+      tags: [Watchlist]
+      summary: Update a watchlist item
+      security:
+        - cognito_jwt: []
+      parameters:
+        - in: path
+          name: symbol
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WatchlistPatchRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags: [Watchlist]
+      summary: Delete a watchlist item
+      security:
+        - cognito_jwt: []
+      parameters:
+        - in: path
+          name: symbol
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /news/search:
+    get:
+      tags: [News]
+      summary: Search news (cache-first)
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: categoryId
+          required: false
+          schema: { type: string, default: all }
+        - in: query
+          name: from
+          required: false
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          required: false
+          schema: { type: string, format: date }
+        - in: query
+          name: page
+          required: false
+          schema: { type: integer, default: 1, minimum: 1 }
+        - in: query
+          name: pageSize
+          required: false
+          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsSearchResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /news/articles/{articleId}:
+    get:
+      tags: [News]
+      summary: Get a news article by id
+      parameters:
+        - in: path
+          name: articleId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsArticle"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /news/enrich/request:
+    post:
+      tags: [News]
+      summary: Request async enrichment (SQS enqueue)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewsEnrichRequest"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsEnrichAccepted"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /news/articles/{articleId}/summary-url:
+    get:
+      tags: [News]
+      summary: Get a pre-signed S3 URL for summary (optional)
+      parameters:
+        - in: path
+          name: articleId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummaryUrlResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stocks/dashboard:
+    get:
+      tags: [Stocks]
+      summary: Get stocks dashboard data
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocksDashboardResponse"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
